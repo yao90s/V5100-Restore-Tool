@@ -2,10 +2,9 @@
 
 用于哈電族 V5100 和 V5100 Plus 的 USB 系统还原。在 64 位 Windows 下通过 WinUSB 连接设备。
 
-
 ## Windows 双击版
 
-下载 [Windows x64 EXE](https://github.com/yao90s/V5100-Restore-Tool/releases/latest)，双击运行。选中 Release 的镜像 ZIP 或解出的 `secur.data` 后，工具会识别型号和版本。可以先点「离线检查」，确认文件能解码，再让设备进入 USB 还原模式、点「开始还原」。
+下载并双击 [Windows x64 EXE](https://github.com/yao90s/V5100-Restore-Tool/releases/download/v1.1.0/V5100-Restore-Windows-x64.exe)。选择下表中的镜像 ZIP 或解出的 `secur.data`。工具会显示镜像型号和版本。可先点「离线检查」，再让设备进入 USB 还原模式，点「开始还原」。
 
 EXE 内置 Python、USB 运行库和两个原厂 H20。设备仍需配置 WinUSB。确认还原前请备份设备数据。窗口会显示进度和日志，日志文件保存在 `%LOCALAPPDATA%\V5100Restore\Logs`。EXE 未做 Authenticode 签名。
 
@@ -13,15 +12,15 @@ EXE 内置 Python、USB 运行库和两个原厂 H20。设备仍需配置 WinUSB
 
 ## 选择镜像
 
-从 [v1.0.0 镜像 Release](https://github.com/yao90s/V5100-Restore-Tool/releases/tag/v1.0.0) 下载与机器匹配的 ZIP，解出 `secur.data`。工具按子命令从 `loaders/` 读取配套的原厂 H20。
+按机器型号和地区选择镜像。Windows 双击版可直接读取 ZIP，Python 命令行版使用解出的 `secur.data`。镜像资产和 SHA-256 见 [v1.0.0 镜像 Release](https://github.com/yao90s/V5100-Restore-Tool/releases/tag/v1.0.0)。
 
-| 设备与镜像 | 版本 | 子命令 |
-|---|---|---|
-| 普通版 V5100 大陆版 | 20051011 | `flash` |
-| 普通版 V5100 台版 | 20050808 | `flash` |
-| V5100 Plus，15 位序列号 | 20051102 | `flash-plus` |
+| 设备与地区 | 镜像 | 子命令 | USB 写入单元 |
+|---|---|---|---:|
+| 普通版 V5100 大陆版 | [20051011](https://github.com/yao90s/V5100-Restore-Tool/releases/download/v1.0.0/V5100-CN-20051011.zip) | `flash` | 10,435 |
+| 普通版 V5100 台版 | [20050808](https://github.com/yao90s/V5100-Restore-Tool/releases/download/v1.0.0/V5100-TW-20050808.zip) | `flash` | 8,815 |
+| V5100 Plus，15 位序列号 | [20051102](https://github.com/yao90s/V5100-Restore-Tool/releases/download/v1.0.0/V5100-Plus-15-digit-20051102.zip) | `flash-plus` | 46,945 |
 
-两版的 USB VID/PID 均为 `0930:6504`，请按机器型号和地区选择镜像。普通版与 Plus 的加载器文件来自原厂还原资料。Plus 的真机写入已在 64 位 Windows / WinUSB 上通过。
+两种机型的 USB VID/PID 均为 `0930:6504`。GUI 从镜像头显示版本和地区，发送加载器前核对设备标识串 `TMP92CH21FG` 或 `TMP92CH21FG+`。Python 命令行工具按子命令从 `loaders/` 选择原厂 H20。
 
 ## Python 命令行版
 
@@ -52,7 +51,9 @@ EXE 内置 Python、USB 运行库和两个原厂 H20。设备仍需配置 WinUSB
 
 还原模式按键顺序为按住「桌面」和「F2」再按 RESET，进度条出现后松手。按屏幕提示选择 Y、N，再按 RESET。出现「系统损坏」后再按一次 RESET。
 
-Plus 默认逐页写入，每条 4096 B 数据命令等待设备应答。经真机验证的 Plus 镜像共 46,945 个传输单元。看到 `刷机完成` 后按 RESET 重新开机。若传输失败，日志会记录出错的块和 USB 端点状态。
+Plus 默认逐页写入。主机每发送一条 4,096 B 数据命令，就等待设备应答。看到 `刷机完成` 后按 RESET。若传输失败，日志会记录出错的块和 USB 端点状态。
+
+普通大陆版与 Plus 已通过命令行真机还原，Plus 的 46,945 个单元写入用时 561.2 秒。Windows EXE 已独立启动，三份镜像均通过 EXE 离线检查。
 
 ## 其他输入和抓包
 
