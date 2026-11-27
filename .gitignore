@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+out/
+*.h20
+*.bin
+secur.data*
+*.pcap
+*.pcapng
+*.log
+*.exe
+!/loaders/user_saveself.h20
+!/loaders/user_saveself_plus.h20

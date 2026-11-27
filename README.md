@@ -1,0 +1,57 @@
+# V5100 USB 还原工具
+
+用于哈電族 V5100 和 V5100 Plus 的 USB 系统还原。在 64 位 Windows 下通过 WinUSB 连接设备。
+
+## 选择镜像
+
+从 [GitHub Releases](https://github.com/yao90s/V5100-Restore-Tool/releases/latest) 下载与机器匹配的 ZIP，解出 `secur.data`。工具按子命令从 `loaders/` 读取配套的原厂 H20。
+
+| 设备与镜像 | 版本 | 子命令 |
+|---|---|---|
+| 普通版 V5100 大陆版 | 20051011 | `flash` |
+| 普通版 V5100 台版 | 20050808 | `flash` |
+| V5100 Plus，15 位序列号 | 20051102 | `flash-plus` |
+
+两版的 USB VID/PID 均为 `0930:6504`，请按机器型号和地区选择镜像。普通版与 Plus 的加载器文件来自原厂还原资料。Plus 的真机写入已在 64 位 Windows / WinUSB 上通过。
+
+## 安装和还原
+
+1. 安装 Python 3.9 或更新版本。对进入还原模式的设备，用 Zadig 配置 WinUSB。
+2. 在仓库根目录的 PowerShell 中安装依赖。
+
+   ```powershell
+   python -m pip install -r requirements.txt
+   ```
+
+3. 将解出的 `secur.data` 放入当前目录，或在命令中填写实际路径。先做离线检查。
+
+   ```powershell
+   # Plus
+   python -X utf8 -u tools/v5100/usb_flash.py flash-plus .\secur.data --dry
+   # 普通版
+   python -X utf8 -u tools/v5100/usb_flash.py flash .\secur.data --dry
+   ```
+
+4. 让设备进入 USB 还原模式，再运行对应的还原命令。此操作会擦除并写入 NAND。
+
+   ```powershell
+   # Plus
+   python -X utf8 -u tools/v5100/usb_flash.py flash-plus .\secur.data --log flash_plus.log
+   # 普通版
+   python -X utf8 -u tools/v5100/usb_flash.py flash .\secur.data --log flash.log
+   ```
+
+还原模式按键顺序为按住「桌面」和「F2」再按 RESET，进度条出现后松手。按屏幕提示选择 Y、N，再按 RESET。出现「系统损坏」后再按一次 RESET。
+
+Plus 默认逐页写入，每条 4096 B 数据命令等待设备应答。经真机验证的 Plus 镜像共 46,945 个传输单元。看到 `刷机完成` 后按 RESET 重新开机。若传输失败，日志会记录出错的块和 USB 端点状态。
+
+## 其他输入和抓包
+
+`flash` 也接受已解码镜像和已打包的 USB 载荷。已解码镜像缺少有效文件头时，通过 `--header <512 B USB 文件头>` 指定。使用 `--loader <H20 路径>` 可指定加载器。通过 `--help` 查看参数。
+
+已有 USBPcap 生成的 `.pcapng` 时，先查看总线与设备地址，再预览回放。示例使用总线 1、地址 13。
+
+```powershell
+python tools/v5100/usbcap_extract.py capture.pcapng
+python tools/v5100/usb_flash.py replay capture.pcapng --bus 1 --dev 13 --dry
+```
