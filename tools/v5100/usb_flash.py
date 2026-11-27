@@ -31,14 +31,21 @@ from secur_key import head_plain, unscramble
 # pyusb 在 Windows 上需要一个 libusb-1.0.dll 后端；`libusb-package` 自带一份，
 # 直接用它的路径，免得还要手动丢 DLL。
 try:
-    import libusb_package
-    _BACKEND = libusb_package.get_libusb1_backend()
+    _override_dll = os.environ.get("V5100_LIBUSB_DLL")
+    if _override_dll:
+        from usb.backend import libusb1
+        _dll_path = Path(_override_dll)
+        _BACKEND = libusb1.get_backend(find_library=lambda _: str(_dll_path)) if _dll_path.is_absolute() else None
+    else:
+        import libusb_package
+        _BACKEND = libusb_package.get_libusb1_backend()
 except Exception:
     _BACKEND = None
 
 
 VID = 0x0930
 PID = 0x6504
+PROJECT_DIR = Path(sys._MEIPASS) if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[2]
 
 
 class _LogTee:
@@ -346,9 +353,9 @@ def _image_record_count(head, size):
 
 
 def flash_plus(image_path=None, erase_wait=150.0, dry=False, force=False,
-               paced=True, page_ack=True, loader_path=None):
+               paced=True, page_ack=True, loader_path=None, check_model=False):
     """用 Plus 加载器还原原厂 v5100+ secur.data。"""
-    project = Path(__file__).resolve().parents[2]
+    project = PROJECT_DIR
     assets = project.parent
     if loader_path is None:
         bundled = project / "loaders" / "user_saveself_plus.h20"
@@ -380,13 +387,14 @@ def flash_plus(image_path=None, erase_wait=150.0, dry=False, force=False,
     payload, _ = build_payload(dec, head.ljust(512, b"\xff"))
     print("镜像 %d B → 载荷 %d B（记录 %d 条）" % (len(dec), len(payload), count))
     return _flash_payload(payload, loader, loader_path, erase_wait, dry, force,
-                          retry_writes=False, paced=paced, page_ack=page_ack)
+                          retry_writes=False, paced=paced, page_ack=page_ack,
+                          expected_cpu_id=b"TMP92CH21FG+" if check_model else None)
 
 
 def flash(dec_path, bus=None, dev=None, loader_path=None, hdr_path=None,
-          erase_wait=150.0, dry=False, force=False):
+          erase_wait=150.0, dry=False, force=False, check_model=False):
     """使用普通版 secur.data、已解码容器或已打包的 USB 载荷还原。"""
-    project = Path(__file__).resolve().parents[2]
+    project = PROJECT_DIR
     captures = project / "out" / "v5100_h20"
     if loader_path is None:
         bundled = project / "loaders" / "user_saveself.h20"
@@ -414,11 +422,12 @@ def flash(dec_path, bus=None, dev=None, loader_path=None, hdr_path=None,
         print("镜像 %d B → 载荷 %d B（记录 %d 条）" % (len(dec), len(payload), nrec))
     loader_path = Path(loader_path)
     loader = _h20_wire_data(loader_path) if loader_path.suffix.lower() == ".h20" else loader_path.read_bytes()
-    return _flash_payload(payload, loader, loader_path, erase_wait, dry, force)
+    return _flash_payload(payload, loader, loader_path, erase_wait, dry, force,
+                          expected_cpu_id=b"TMP92CH21FG" if check_model else None)
 
 
 def _flash_payload(payload, loader, loader_path, erase_wait, dry, force,
-                   retry_writes=True, paced=False, page_ack=False):
+                   retry_writes=True, paced=False, page_ack=False, expected_cpu_id=None):
     # 0x02 的 setup 字节按高位、低位传长度，PyUSB 的 wIndex 按小端序序列化。
     loader_index = int.from_bytes(len(loader).to_bytes(2, "big"), "little")
     records, extra = divmod(len(payload) - 512, 33280)
@@ -470,7 +479,12 @@ def _flash_payload(payload, loader, loader_path, erase_wait, dry, force,
         hs("ctrl 0x40/0x00（问设备在不在）",
            lambda: d.ctrl_transfer(0x40, 0x00, 0, 0, None, timeout=300000))
         dev_id = hs("读设备 ID（15 B）", lambda: bytes(d.read(0x82, 15, timeout=300000)), True)
-        print("  CPU ID: %s" % dev_id.rstrip(b" \0").decode("ascii", "replace"))
+        cpu_id = dev_id.rstrip(b" \0")
+        print("  CPU ID: %s" % cpu_id.decode("ascii", "replace"))
+        if expected_cpu_id is not None and cpu_id != expected_cpu_id:
+            print("设备识别串与所选镜像不匹配，已停止。镜像要求 %s。"
+                  % expected_cpu_id.decode("ascii"))
+            return 1
         hs("ctrl 0x40/0x02 wIndex=0x%04X（准备收加载器）" % loader_index,
            lambda: d.ctrl_transfer(0x40, 0x02, 0, loader_index, None, timeout=300000))
         # ★ 先花最多 5 s 判断"到底在不在下载模式"（2026-10-05 第 84 轮补）：

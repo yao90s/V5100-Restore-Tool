@@ -2,9 +2,18 @@
 
 用于哈電族 V5100 和 V5100 Plus 的 USB 系统还原。在 64 位 Windows 下通过 WinUSB 连接设备。
 
+
+## Windows 双击版
+
+下载 [Windows x64 EXE](https://github.com/yao90s/V5100-Restore-Tool/releases/latest)，双击运行。选中 Release 的镜像 ZIP 或解出的 `secur.data` 后，工具会识别型号和版本。可以先点「离线检查」，确认文件能解码，再让设备进入 USB 还原模式、点「开始还原」。
+
+EXE 内置 Python、USB 运行库和两个原厂 H20。设备仍需配置 WinUSB。确认还原前请备份设备数据。窗口会显示进度和日志，日志文件保存在 `%LOCALAPPDATA%\V5100Restore\Logs`。EXE 未做 Authenticode 签名。
+
+要用自编译的兼容 libusb DLL，可在运行前将 `V5100_LIBUSB_DLL` 设为 DLL 的绝对路径。运行库出处和许可文本在 EXE 所在 Release 的第三方许可包中。
+
 ## 选择镜像
 
-从 [GitHub Releases](https://github.com/yao90s/V5100-Restore-Tool/releases/latest) 下载与机器匹配的 ZIP，解出 `secur.data`。工具按子命令从 `loaders/` 读取配套的原厂 H20。
+从 [v1.0.0 镜像 Release](https://github.com/yao90s/V5100-Restore-Tool/releases/tag/v1.0.0) 下载与机器匹配的 ZIP，解出 `secur.data`。工具按子命令从 `loaders/` 读取配套的原厂 H20。
 
 | 设备与镜像 | 版本 | 子命令 |
 |---|---|---|
@@ -14,7 +23,7 @@
 
 两版的 USB VID/PID 均为 `0930:6504`，请按机器型号和地区选择镜像。普通版与 Plus 的加载器文件来自原厂还原资料。Plus 的真机写入已在 64 位 Windows / WinUSB 上通过。
 
-## 安装和还原
+## Python 命令行版
 
 1. 安装 Python 3.9 或更新版本。对进入还原模式的设备，用 Zadig 配置 WinUSB。
 2. 在仓库根目录的 PowerShell 中安装依赖。
@@ -55,3 +64,14 @@ Plus 默认逐页写入，每条 4096 B 数据命令等待设备应答。经真�
 python tools/v5100/usbcap_extract.py capture.pcapng
 python tools/v5100/usb_flash.py replay capture.pcapng --bus 1 --dev 13 --dry
 ```
+
+## 从源码打包 Windows EXE
+
+在装有 Tkinter 的 Windows x64 Python 环境中运行：
+
+```powershell
+python -m pip install -r requirements.txt pyinstaller==6.22.3
+.\build_windows.ps1
+```
+
+EXE 默认输出到 `out/windows/dist/`，构建脚本会打印 SHA-256。
